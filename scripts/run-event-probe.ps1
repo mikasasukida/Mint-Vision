@@ -7,25 +7,25 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $serverPath = Join-Path $projectRoot 'src\mint_vision_event_probe.py'
+$tunnelServerPath = $serverPath.Replace('\', '/')
 $profile = 'mint-vision-event-probe'
 $localTunnelClient = Join-Path $env:LOCALAPPDATA 'MintVision\tools\tunnel-client\v0.0.23\tunnel-client.exe'
 $pathTunnelClient = Get-Command tunnel-client -ErrorAction SilentlyContinue
 $tunnelClient = if ($pathTunnelClient) { $pathTunnelClient.Source } elseif (Test-Path -LiteralPath $localTunnelClient) { $localTunnelClient } else { $null }
 
 function Read-HiddenValue([string]$Prompt) {
-    [Console]::Write($Prompt)
-    $builder = [System.Text.StringBuilder]::new()
-    while ($true) {
-        $key = [Console]::ReadKey($true)
-        if ($key.Key -eq [ConsoleKey]::Enter) { break }
-        if ($key.Key -eq [ConsoleKey]::Backspace) {
-            if ($builder.Length -gt 0) { $builder.Length-- }
-            continue
-        }
-        if (-not [char]::IsControl($key.KeyChar)) { [void]$builder.Append($key.KeyChar) }
+    $secureValue = Read-Host -Prompt $Prompt -AsSecureString
+    $pointer = [IntPtr]::Zero
+    try {
+        $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureValue)
+        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
     }
-    [Console]::WriteLine()
-    return $builder.ToString()
+    finally {
+        if ($pointer -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+        }
+        if ($secureValue) { $secureValue.Dispose() }
+    }
 }
 
 if ($Action -eq 'emit') {
@@ -44,7 +44,7 @@ if (-not $tunnelClient) {
 if ($Action -eq 'init') {
     if (-not $TunnelId) { $TunnelId = Read-Host 'OpenAI Platform tunnel_id' }
     if (-not $TunnelId) { throw 'A tunnel_id is required.' }
-    $mcpCommand = 'py -3 "' + $serverPath + '"'
+    $mcpCommand = 'py -3 "' + $tunnelServerPath + '"'
     & $tunnelClient init --sample sample_mcp_stdio_local --profile $profile --tunnel-id $TunnelId --mcp-command $mcpCommand
     exit $LASTEXITCODE
 }
