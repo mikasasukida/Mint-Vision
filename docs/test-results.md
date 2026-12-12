@@ -102,6 +102,7 @@
 - User-pasted logs from approximately 20:00–20:03 +08 show `tunnel-client doctor` passing static profile checks, then `tunnel-client run` receiving repeated HTTP 401 `invalid_api_key` responses. No authenticated tunnel session or event delivery was established.
 - The same logs show the configured Windows stdio command being parsed with its backslashes removed, so Python repeatedly failed to open the MCP server file. This was a local command-format bug, not a successful MCP launch.
 - Corrected `scripts/run-event-probe.ps1` to give tunnel-client a forward-slash path and to accept pasted runtime keys through a hidden secure prompt. Updated the current user's tunnel profile at `%APPDATA%\tunnel-client\mint-vision-event-probe.yaml` to use `D:/1/Mint-Vision/src/mint_vision_event_probe.py`.
+- Added a one-shot read-only tunnel metadata lookup before `run`, using the same runtime key and suppressing any ambient admin key, so an invalid key exits before the long-running poller can retry. The lookup validates key acceptance and Tunnel Read access; Tunnel Use still requires the actual runtime connection.
 - After correction: PowerShell parsing, Python syntax, `event-probe-smoke.ps1`, tunnel-client static `doctor`, and direct MCP stdio `initialize` / `events/list` / `tools/list` checks all passed.
 - Still unverified: tunnel authentication with a valid Runtime API key, connector discovery, event callback delivery, and whether Dot speaks an event during the same active voice call.
 

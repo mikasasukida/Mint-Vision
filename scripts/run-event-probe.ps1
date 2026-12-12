@@ -28,6 +28,36 @@ function Read-HiddenValue([string]$Prompt) {
     }
 }
 
+function Test-RuntimeKeyForTunnel([string]$TunnelIdentifier) {
+    $savedAdminKey = $env:OPENAI_ADMIN_KEY
+    Remove-Item Env:OPENAI_ADMIN_KEY -ErrorAction SilentlyContinue
+    try {
+        $lookupOutput = & $tunnelClient admin tunnels get $TunnelIdentifier 2>&1
+        $lookupExitCode = $LASTEXITCODE
+    }
+    finally {
+        if ($null -ne $savedAdminKey) {
+            $env:OPENAI_ADMIN_KEY = $savedAdminKey
+        }
+        else {
+            Remove-Item Env:OPENAI_ADMIN_KEY -ErrorAction SilentlyContinue
+        }
+    }
+
+    if ($lookupExitCode -ne 0) {
+        $diagnostic = $lookupOutput | Out-String
+        if ($diagnostic -match '(?i)\b401\b|invalid_api_key') {
+            throw 'The runtime API key was rejected. Use a valid Runtime API key and enter its full secret at the hidden prompt.'
+        }
+        if ($diagnostic -match '(?i)\b403\b|permission') {
+            throw 'The runtime API key cannot read this tunnel. Grant Tunnels Read + Use, then retry.'
+        }
+        throw 'The one-time runtime-key check failed. Confirm the tunnel ID and network, then retry.'
+    }
+
+    Write-Host 'CHECK runtime_api_key_read     PASS tunnel metadata lookup'
+}
+
 if ($Action -eq 'emit') {
     Push-Location $projectRoot
     try {
@@ -60,6 +90,14 @@ try {
     elseif ($Action -eq 'start') {
         & $tunnelClient doctor --profile $profile --explain
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        $profilePath = Join-Path $env:APPDATA ("tunnel-client\$profile.yaml")
+        if (-not (Test-Path -LiteralPath $profilePath)) { throw 'Tunnel profile was not found.' }
+        $profileText = [System.IO.File]::ReadAllText($profilePath)
+        $tunnelIdMatch = [System.Text.RegularExpressions.Regex]::Match($profileText, '(?m)^\s*tunnel_id:\s*"?([^"\s]+)"?\s*$')
+        if (-not $tunnelIdMatch.Success) { throw 'The tunnel_id could not be read from the profile.' }
+        Test-RuntimeKeyForTunnel $tunnelIdMatch.Groups[1].Value
+
         & $tunnelClient run --profile $profile
     }
     else {
