@@ -9,10 +9,10 @@
 | Dot 运行方式 | **官方文档**：Dot 在云端运行，有自己的云电脑；连接本机是可选权限。启用本机访问后，Dot 可从任意消息渠道使用该电脑，但本机工作可能创建单独的 Work/Codex 任务。Dot 也能使用为账号安装、启用且权限匹配的插件。 | 本机任务是独立任务/线程。语音通话期间 Dot 可继续工作，但这不等同于同一语音回合的工具调用。 |
 | Local Skills | **官方文档**：Dot 可用已连接电脑上的本地技能；技能是 `SKILL.md` 工作流，可附带资源与脚本。Skills 可打包进插件；本机聊天线程和 Work/Codex 的支持面不同。 | 适合作为优先路线，但技能本身是指令/工作流，不自动等于模型可调用的实时函数。具体脚本执行上下文和权限需实测。 |
 | MCP | **官方文档**：Desktop 插件可以包含在本机运行的 MCP 应用；本地 stdio MCP 插件标记为 Desktop only，只能在本地运行的会话中调用。可用仓库级 marketplace 做本地测试。 | 比“网页上连接 localhost”更直接。已在本项目提供 repo-local 插件与 stdio server 配置；用户需在 Desktop 中启用并实测。普通自定义 MCP 连接器不直接连 localhost，应使用官方 Secure MCP Tunnel 或受支持的本机插件路径。 |
-| 实时语音 | **官方文档**：Dot 可在其对话中开始电话通话，通话时也能输入文本；分配的任务可在通话结束后继续。Voice Live 可使用可用插件，并能在同一 chat 手动添加图片后语音回应。 | 已记录本机 MCP `ping()` 在 Dot 通话中返回且通话未中断。当前公开 Voice 说明中，Windows Desktop 没有连续屏幕共享入口；手机端合资格用户可用 Advanced 共享屏幕。Desktop Appshots 是单张窗口附件，不是流。 |
+| 实时语音 | **官方文档**：ChatGPT Voice 可在桌面 Chat、Work、Codex 中使用；Dot 可在桌面端通话，通话时可继续发文本。Voice 可协调独立任务并将进度、阻塞项和结果带回语音对话。Voice 文档的“看我看到的内容”明确写的是 macOS Screen context。 | 已记录本机 MCP `ping()` 在 Dot 通话中返回且通话未中断。Windows Appshots 是用户触发的单次窗口附件；官方文档未描述 Windows 持续屏幕共享，也未说明 Appshot 在活跃 Dot 通话中会被语音回合读取。 |
 | 会话机制 | **官方文档**：Chat、Work 和 Codex 是不同体验；Codex 历史独立。Dot 可创建单独的本机 Work/Codex 任务。 | 不能将跨设备继续同一任务或“Dot 委派任务”当作语音线程内同步工具调用。 |
-| 任务调度 | **官方文档**：Dot 可协调 Work/Codex 任务，用户可以继续与 Dot 通话；任务在本机执行时要求本机在线和桌面应用打开。 | “通话期间任务仍在运行”已文档支持；“任务结果会注入当前音频回合并被即时语音播报”仍需实验。 |
-| 数据回传 | **官方文档**：本机任务结果可在 Dot Activity/任务里查看；Voice 可跟进任务/协调 agent；Live 对话可接受同一 chat 的文本和图片。 | 公开文档没有说明 MCP 图像工具结果能从独立任务注入另一条当前语音会话，也没有说明本地 MCP 图片结果在 voice 里是否可见。 |
+| 任务调度 | **官方文档**：Voice 可启动或跟进独立任务，并在工作继续时保持对话；Dot 可协调 Work/Codex，任务在本机执行时要求本机在线和桌面应用打开。 | 语音与长任务调度有官方支持；具体 Dot 账号、Local MCP 工具是否能被新任务使用，仍需本机验证。 |
+| 数据回传 | **官方文档**：Voice 会把委派任务的进度、阻塞项和结果带回语音对话；Dot 通话中可同时输入文本。MCP Events 事件送达订阅该事件的 chat 并按用户指令处理。 | 上述任务回传不等于把任意本地 MCP 图像插入活动语音回合。MCP Events 是异步事件处理；其是否能在当前通话内语音播报仍未知。 |
 | 权限 | **官方文档**：连接本机需要用户在 Dot profile 的 Computers 中确认 Allow access；本机工作可能需要屏幕/音频录制及 Accessibility 权限；插件保留其 app 权限和写入确认约束。 | Phase 0 仅申请前台窗口、屏幕读取；启动记事本只在明确请求时调用。尚未调用或更改客户端权限设置。 |
 
 ### 本机客户端观察
@@ -51,34 +51,36 @@ Screenpipe 是 Phase 1 候选，不是 Phase 0 依赖。它适合事件驱动活
 | 路线 | 官方确认 | 与“当前通话实时共享”的差距 |
 |---|---|---|
 | ChatGPT Voice Live + 手动图片 | Live 语音可在同一 chat 接收用户手动添加的文字和图片，并继续语音回应。 | 这是用户添加单张图片，不是本地程序持续推帧。官方没有说明 Dot 进行中的电话能否由 Appshot 快捷键把图像加入正在通话的同一上下文。 |
-| Windows Appshots | Windows 桌面支持按双 Alt 截取前台应用窗口；可选 Current chat。连续 appshots 会进入同一 chat，并作为附件存入本地 session file。 | 一次热键对应一次 appshot；文档没有描述自动连续采集或语音通话期间同回合处理。它可作为低成本实验路线，但图像会成为会话附件。 |
+| Windows Appshots | Windows 桌面支持双 Alt 截取前台应用窗口，也可设为 Current chat；连续 appshots 会添加到同一 chat，并作为附件存入本地 session file。 | 一次热键对应一次附件。官方文档没有说明它会被活跃 Dot 语音回合读取，更没有描述自动连续采集。适合作为验证“单张图能否进入当前通话”的低成本实验，不等于共享视频流。 |
 | MCP 工具 | ChatGPT 通过模型选工具、服务端返回结果、模型继续对话。用户已经报告 `capture_screen` 和 `list_monitors` 测试通过；其中截图是按需单张调用。 | 工具被调用才采图，不能自行将下一帧送入通话。工具结果返回同一 Dot 通话只证明回合内工具联动，不证明持续视觉输入。 |
-| MCP Events | 官方支持 Dot 订阅 MCP 事件；服务器可经已签名 webhook 发送事件，Dot 在订阅的 chat 收到事件并按指令处理。事件处理为异步。 | 公开支持的是 Streamable HTTP/MCP 2.0 HTTP，不是当前本机 stdio 插件；需可持久化订阅、HTTPS 回调和网络接入。文档没有承诺事件进入进行中的语音回合或被即时语音播报，也没有定义把事件 payload 当作图像输入的格式。完整 event body 上限 256 KiB。 |
+| MCP Events | 官方支持 Dot 订阅 MCP 事件；事件经已签名 webhook 送到订阅 chat，ChatGPT 异步处理并按指令响应。 | 需要 Streamable HTTP 或 MCP 2.0 HTTP、持久化订阅和可访问的 HTTPS 回调，不适配当前本机 stdio 插件。官方未承诺事件进入正在进行的语音回合，也未定义图像输入格式；事件 body 上限 256 KiB。可先用于合成文本事件验证异步通知，不应作为实时图像流。 |
 | Realtime API | Realtime API 支持语音输入/输出与图像输入。当前 `gpt-realtime-2.1` 模态说明标为 image input、video unsupported。 | 需要自行管理 API 会话/客户端；不会自动继承 Dot 的身份、记忆、原生语音和既有工具体系，并有 API 费用，不符合优先目标。 |
 
 ### 当前可行性判断
 
-**官方确认**：Windows ChatGPT Desktop 有按键触发的单次 Appshot；Voice Live 同一 chat 可手动添加图片；Dot 支持订阅符合条件的 MCP Events；Realtime API 可在语音 session 内接收 image input。
+**官方确认**：Windows ChatGPT Desktop 有按键触发的单次 Appshot，并可指定 Current chat；Voice 可把独立任务的进度、阻塞项和结果带回语音对话；Dot 支持 MCP Events，事件送达订阅 chat 后异步处理；Realtime API 可在语音 session 内接收 image input。
 
-**尚未知**：Windows Appshot 在 Dot 电话通话进行中能否加入同一通话并保持语音；MCP Events 到达时 Dot 是否会在当前通话内继续说话；事件后续调用 MCP screenshot 是否将图像交给语音模型，而不是仅形成异步任务/文本处理。
+**尚未知**：Windows Appshot 是否能进入正在进行的 Dot 通话并让语音模型读取；MCP Events 到达时 Dot 是否会在当前通话内语音回应；事件之后调用本机 MCP 截图是否把图像交给同一语音回合。
 
-**技术推断**：MCP Events 可能实现“屏幕变化事件 → Dot 收到提示 → 再调用本机截图工具”，但这仍是事件驱动的异步请求/单张截图，不能称为视频流或已证明的实时共享。先用无屏幕数据的合成文本事件验证 Dot 的事件送达与语音行为，再决定是否接本机视觉 watcher。
+**技术推断**：MCP Events 可能实现“屏幕变化通知 → Dot 收到提示 → 再调用本机截图工具”，但现有文档只保证异步事件处理，不保证回到活跃语音通话；每次截图仍是单张图，不能称为视频流或已证明的实时共享。先用无屏幕数据的合成文本事件验证 Dot 的事件送达与语音行为，再决定是否接本机视觉 watcher。
 
 ### 推荐的验证顺序
 
-1. 在 Windows 设置 Appshot destination 为 `Current chat`。保持 Dot 实时通话，切到一款无敏感信息的软件，按双 Alt 发送一次 Appshot，确认它是否进入同一个 Dot 对话且通话不中断；连续发送第二张，确认两张附件是否都能被语音讨论。
-2. 只有在用户账号/工作区可创建支持 MCP Events 的 HTTP plugin 且使用场景适配时，搭建单一 `test.event` 合成文本事件；不先采集或发送屏幕数据。
-3. 让 Dot 在普通订阅 chat 与进行中的 voice call 两种场景分别订阅；触发一条合成事件，分别记录消息落点、语音是否播报、是否创建新任务/线程、延迟和取消订阅效果。
-4. 若事件仅到达 Dot chat 或异步任务，就把它限定为主动提醒/任务唤醒路线。再测试事件到达后 Dot 能否在同一通话中调用 `capture_screen`。
-5. 只有上述链路成立后，才实现本机可见开关的低频变化 watcher；先发送窗口切换/变化摘要，再单独评估是否发送图像。若不能回到同一语音通话，则不把它包装为实时共享能力。
+1. 在 Windows 设置 Appshot destination 为 `Current chat`，选中 Mint 的 Dot 对话并开始通话。切到无敏感信息的软件，按双 Alt 发送一次 Appshot；随后直接语音询问画面里一项没有提前告诉 Dot 的细节。记录附件是否落在同一对话、语音是否读对、通话是否持续。更换屏幕内容后再发第二张，验证新鲜度。
+2. 将结果分为“附件进入同一对话”和“活动语音回合实际读懂图片”两项；前者通过不代表后者通过，也不代表持续共享。
+3. 只有在 Appshot 测试后仍有必要，且账号/工作区可使用 MCP Events 时，才搭建单一 `test.event` 合成文本事件；不先采集或发送屏幕数据。
+4. 让 Dot 在普通订阅 chat 与进行中的 voice call 两种场景分别订阅；触发一条合成事件，记录事件消息落点、是否在当前通话语音回应、是否创建新任务/线程、延迟和取消订阅效果。官方文档保证异步事件送达订阅 chat，不保证进入活跃语音回合。
+5. 若事件只到达 chat 或异步任务，就将其限定为主动提醒路线。只有实测语音回合能接续工具调用后，再测试它是否能调用 `capture_screen`。
+6. 只有上述链路成立后，才实现本机可见开关的低频变化 watcher；先发送窗口切换/变化摘要，再单独评估是否发送图像。若不能回到同一语音通话，则不把它包装为实时共享能力。
 
 公开文档：
 
 - [ChatGPT Voice：Live 图像输入与 iOS/Android 屏幕共享范围](https://help.openai.com/en/articles/20001274-chatgpt-voice)
 - [Windows/macOS Appshots](https://learn.chatgpt.com/docs/appshots)
 - [ChatGPT Voice Desktop 与 Appshot context](https://learn.chatgpt.com/docs/features/voice)
+- [Dot messaging and calls](https://learn.chatgpt.com/docs/dots/channels)
+- [ChatGPT desktop changelog](https://learn.chatgpt.com/docs/changelog?type=chatgpt-desktop-app)
 - [MCP Events](https://developers.openai.com/plugins/build/mcp-events)
-- [Dot messages, calls, and channels](https://learn.chatgpt.com/docs/dots/channels)
 - [Realtime API conversation guide](https://developers.openai.com/api/docs/guides/realtime-conversations)
 - [gpt-realtime-2.1 modalities](https://developers.openai.com/api/docs/models/gpt-realtime-2.1)
 
