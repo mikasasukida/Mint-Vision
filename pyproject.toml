@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mint-vision-local"
-version = "0.1.2"
+version = "0.1.4"
 description = "Local Windows screen observation helper for the Mint Vision skill"
 requires-python = ">=3.11"
 dependencies = [

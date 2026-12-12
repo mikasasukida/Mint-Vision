@@ -17,7 +17,7 @@ The previous GitHub history records an MCP-based experiment, including one `ping
 | Q07 — Can a voice conversation receive repeated task results? | Dot can continue task coordination and conversation, but repeated asynchronous result injection into the same live call is not specified. | Unresolved. |
 | Q08 — Can a local event wake Dot? | No public Local Skills event subscription or wake callback was found. The helper uses a local JSONL queue that a task can poll. | Local polling only. |
 | Q09 — Can voice interaction and local work overlap? | OpenAI says users can keep talking to Dot while its threads/tasks run. This does not establish continuous image delivery to the call. | Conversation/task overlap documented; visual streaming unresolved. |
-| Q10 — How to reduce latency? | Capture on demand; for watching, use a local 2 FPS sample loop and threshold/debounce before writing snapshots. End-to-end latency to Dot cannot be measured until a supported callback exists. | Local sampling implemented; full path unmeasured. |
+| Q10 — How to reduce latency? | Separate capture time, image-save time, local queue pickup, Dot image reading, and voice response. A bounded fixed-interval mode removes the change threshold for transport experiments. The local runtime cannot time Dot's visual analysis or speech start. | Local stages instrumented in 0.1.4; same-call frame delivery and voice timing still need a Dot session. |
 
 ## Sources
 

@@ -25,7 +25,7 @@ No documented callback currently connects the queue directly to an active voice 
 - `capture.py` reads the desktop or an identified window and writes PNGs under the user's local runtime directory.
 - `windows.py` uses Win32 APIs for active-window and top-level window information.
 - `ocr.py` reads visible UI Automation `TextPattern` ranges when available, then falls back to `ValuePattern` values and control names. `partial` flags known limits; this is not OCR and cannot guarantee a complete screen transcription. Some apps, including Windows Terminal configurations, may expose control labels without exposing their visible text buffer.
-- `watcher.py` starts a detached local process, samples the active or specified window by default (whole desktop only with `--screen`), compares frames, and appends events to JSONL. A Local Skill must poll the queue.
+- `watcher.py` starts a detached local process. Its default `change` mode samples and applies a pixel threshold/debounce before appending an event. Its bounded `interval` mode requires one explicit window, saves a frame immediately and then at fixed intervals, and stops after the requested duration. Both modes append events to JSONL; a Local Skill must poll the queue. Event timings separate capture, image save, queue insertion, and queue pickup; they cannot measure when Dot finishes visual analysis or starts speaking. Interval mode returns local image paths and does not prove voice-session image delivery.
 - `actions.py` reports `native_action_required`; computer operation stays with Dot's native controls until a supported local API is verified.
 
 ## Runtime storage

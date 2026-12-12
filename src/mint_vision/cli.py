@@ -30,7 +30,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("command", choices=[
         "ping", "status", "get_active_window", "list_windows", "capture_screen",
         "capture_window", "read_screen_text", "start_window_watch", "next_window_change",
-        "stop_window_watch", "execute_action", "get_action_result", "watch-worker",
+        "watch_status", "stop_window_watch", "execute_action", "get_action_result", "watch-worker",
     ])
     parser.add_argument("--include-hidden", action="store_true")
     parser.add_argument("--monitor", type=int, default=0)
@@ -41,6 +41,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--interval", type=float, default=0.5)
     parser.add_argument("--threshold", type=float, default=0.05)
     parser.add_argument("--debounce-ms", type=int, default=500)
+    parser.add_argument("--mode", choices=("change", "interval"), default="change",
+                        help="change emits after a visual threshold; interval emits every fixed interval")
+    parser.add_argument("--duration-seconds", type=float,
+                        help="required for interval mode (1–300 seconds)")
     parser.add_argument("--screen", action="store_true", help="Watch the virtual desktop instead of one window")
     parser.add_argument("--watch_id")
     parser.add_argument("--timeout_seconds", type=float, default=0)
@@ -65,7 +69,10 @@ def _status() -> dict[str, Any]:
                 pid = status.get("pid")
                 if pid:
                     status["process_alive"] = _pid_alive(int(pid))
-                active.append({k: status.get(k) for k in ("watch_id", "state", "pid", "process_alive", "interval")})
+                active.append({k: status.get(k) for k in (
+                    "watch_id", "state", "pid", "process_alive", "mode", "interval",
+                    "duration_seconds", "expected_frames", "frames_emitted"
+                )})
         except Exception:
             continue
     return {
@@ -117,12 +124,17 @@ def _dispatch(args: argparse.Namespace) -> dict[str, Any]:
     if command == "start_window_watch":
         return watcher.start_window_watch(interval=args.interval, threshold=args.threshold,
                                           debounce_ms=args.debounce_ms, hwnd=args.hwnd,
-                                          title=args.title, screen=args.screen)
+                                          title=args.title, screen=args.screen, mode=args.mode,
+                                          duration_seconds=args.duration_seconds)
     if command == "next_window_change":
         if not args.watch_id:
             raise VisionError("missing_watch_id", "Pass the watch_id returned by start_window_watch.")
         event = watcher.next_window_change(args.watch_id, timeout_seconds=args.timeout_seconds)
         return {"watch_id": args.watch_id, "event": event, "timed_out": event is None}
+    if command == "watch_status":
+        if not args.watch_id:
+            raise VisionError("missing_watch_id", "Pass the watch_id returned by start_window_watch.")
+        return watcher.watch_status(args.watch_id)
     if command == "stop_window_watch":
         if not args.watch_id:
             raise VisionError("missing_watch_id", "Pass the watch_id returned by start_window_watch.")
@@ -141,7 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         if not args.watch_id:
             return 2
         try:
-            watcher.run_watch_worker(args.watch_id, args.interval, args.threshold, args.debounce_ms)
+            watcher.run_watch_worker(args.watch_id, args.interval, args.threshold, args.debounce_ms,
+                                     mode=args.mode, duration_seconds=args.duration_seconds)
             return 0
         except Exception:
             return 1

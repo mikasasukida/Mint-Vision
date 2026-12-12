@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mint-vision",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "Local Windows screen observation workflows for OpenAI Dot. Includes a Local Skill and companion runtime; no MCP server or external model API.",
   "author": { "name": "mikasa" },
   "repository": "https://github.com/mikasasukida/Mint-Vision",
@@ -12,7 +12,7 @@
       "interface": {
         "displayName": "Mint Vision",
         "shortDescription": "Local Windows screen tools",
-        "longDescription": "Use a connected Windows computer to inspect windows, capture the screen, read accessible UI text, and poll a local visual-change queue. Direct event injection into an active voice call is not exposed by the documented Local Skills interface.",
+        "longDescription": "Use a connected Windows computer to inspect windows, capture the screen, read accessible UI text, and poll a local visual event queue, including bounded fixed-interval window captures. Direct event injection into an active voice call is not exposed by the documented Local Skills interface.",
         "developerName": "mikasa",
         "category": "Productivity",
         "capabilities": [],

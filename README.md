@@ -44,6 +44,20 @@ $watchId = $started.data.watch_id
 
 The watcher samples at 2 FPS by default, uses a 5% changed-pixel threshold and a 500 ms debounce, and saves an image only when it emits an event. It observes the active window unless you pass `--screen`. It does not notify Dot by itself.
 
+For a bounded delivery experiment, interval mode bypasses change detection and emits one frame immediately, then every 2 seconds (or the selected interval) for a required duration. It requires an explicit window handle/title, rejects whole-desktop capture, and stops after at most 300 seconds:
+
+```powershell
+$python = "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe"
+$started = & $python -m mint_vision.cli start_window_watch --mode interval --hwnd 1051852 --interval 2 --duration-seconds 20 | ConvertFrom-Json
+$watchId = $started.data.watch_id
+for ($i = 0; $i -lt 10; $i++) {
+    & $python -m mint_vision.cli next_window_change --watch_id $watchId --timeout_seconds 5
+}
+& $python -m mint_vision.cli watch_status --watch_id $watchId
+```
+
+Each event reports `capture_duration_ms`, `image_save_duration_ms`, and `capture_to_queue_ms`. Polling adds `queue_delay_ms` and `dequeued_at`; `watch_status` reports emitted-frame count and the last JSONL write time. These measure the local path through queue pickup, not Dot's image-reading or voice-generation time. This experiment can confirm repeated local captures and queue delivery; it does not establish that Dot can inspect every image in the same voice call.
+
 ## Computer actions
 
 The helper does not duplicate Dot's native computer-control abilities. `execute_action` and `get_action_result` return an explicit `native_action_required` result until a supported local action contract is verified. In a local Dot task, prefer native controls and inspect the screen after each operation.
