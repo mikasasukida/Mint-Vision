@@ -1,19 +1,45 @@
 ---
 name: mint-vision
-description: Use the local Mint Vision tools for on-demand Windows screenshots or an explicitly started, short observation of Notepad in the current local Dot conversation.
+description: Use when the user asks OpenAI Dot to inspect a connected Windows screen, identify the active window, read accessible UI text, or watch for screen changes through the local Mint Vision runtime.
 ---
 
 # Mint Vision
 
-Use the `mint-vision-local` MCP tools only for a request that needs local computer context.
+Use this skill from a Dot local Work or Codex task on the connected Windows computer. It connects Dot to a local read-only screen-observation runtime. It does not create a new assistant, call another model, or run an MCP server.
 
-- For a fresh connectivity check, call `ping` once and report its returned code exactly. The code is random per call and is also written to the local call log.
-- For “what window is open?”, “what app am I using?”, or equivalent, call `get_active_window`. Report the returned title and process name; do not infer them from chat history.
-- For connected display layout or a requested display index, call `list_monitors`; indexes are one-based and ordered from top to bottom, then left to right.
-- Call `capture_screen` only when the user explicitly asks you to look at or describe the screen. It can capture the virtual desktop, one monitor, or the current foreground window. It returns one current screenshot to the conversation and does not save a file. Do not capture periodically or relay it elsewhere without a request.
-- Call `check_screen_change` only when the user explicitly asks whether a screen has changed. It compares against the previous call in this server process and retains only a 32×18 sampled RGB signature in memory. The first call establishes a baseline; a restarted server has no baseline. Never loop or poll this tool.
-- For an explicit short live observation request, call `start_window_watch` directly from the current local Dot conversation. Tell the user to click **Start watching** in the Windows panel and switch to the test Notepad window. In that same conversation, wait with `next_window_change`, read each returned image and report its visible content immediately, then wait for the second change without requiring another user message. Keep waiting only during `awaiting_consent`, `arming`, or `watching`. On `complete`, consume any remaining image once and finish. Call `stop_window_watch` if the user asks to stop or the voice conversation ends. The control panel also has a Stop button.
-- Call `get_time` only when the user asks for the computer's current local time.
-- Call `open_notepad` only when the user explicitly asks to open Notepad. Do not treat a general computer-operation request as authorization for this action.
-- If a call fails, say it failed. Never invent a tool result or claim that the tool ran based on a prior result.
-- Mint Vision has no mouse or keyboard control. For computer actions, use the existing ChatGPT desktop computer-use flow and its permission prompts.
+## Before using it
+
+1. Confirm the user is asking about the local screen or a task that needs it. Do not capture the screen just because the skill is available.
+2. The computer must be connected to Dot and the ChatGPT desktop app must be open. If the runtime is missing, explain that `scripts/install-local-skill.ps1` must be run once from the Mint Vision project.
+3. Use this executable:
+
+   ```powershell
+   $mv = "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe"
+   ```
+
+4. Run `& $mv -m mint_vision.cli ping` first when availability is uncertain. Commands print one JSON object with `success`, `request_id`, `timestamp`, `command`, `data`, and `error` fields.
+
+## Screen and window requests
+
+- For the current app, call `get_active_window`.
+- For a list of open windows, call `list_windows`.
+- For a screenshot, call `capture_screen` or `capture_window`. The result contains a local image path. Inspect that image only with a host-provided local image-reading capability. A path by itself is not visual evidence; if no image-reading capability is available, say so and do not pretend to have seen the image.
+- For visible text, call `read_screen_text`. This uses Windows UI Automation names and values, not optical character recognition. It may return partial or no text for canvas-based apps, video, games, remote desktops, and inaccessible controls.
+- Do not include screenshot pixels or UI text in logs or send them to external services.
+
+## Watching for changes
+
+Start a watcher only when the user explicitly asks for ongoing observation or it is necessary for their requested task. By default, `start_window_watch` observes only the active window, at 2 samples per second, with a 5% changed-pixel threshold and 500 ms debounce. Use `--hwnd` or `--title` for another window. Pass `--screen` only when the user wants the whole desktop observed. Then poll `next_window_change` with the returned `watch_id`, inspect each event's local image if the host supports it, and stop with `stop_window_watch` when finished.
+
+The watcher writes to a local queue. It does not push new images to Dot, wake Dot, or speak into an active voice call. Polling must happen in a local task, and the task must stop when the user no longer needs observation.
+
+## Computer operations and voice
+
+- Prefer Dot's native computer-control capability for clicks, typing, and navigation. Verify the resulting screen after each operation.
+- `execute_action` and `get_action_result` currently report `native_action_required`; do not claim that this runtime performed an action.
+- Dot can work on a local task while the user continues talking to it, but the public Local Skills documentation does not define a way for this runtime to inject events or images into the current voice stream. Report task results through Dot's normal task/conversation flow and do not claim direct voice-stream feedback.
+- If an action may submit, send, delete, purchase, publish, or change account/security settings, make sure the user explicitly authorized it and follow Dot's native approval flow.
+
+## Stop conditions
+
+Stop a watcher when the task is complete, when the user asks to stop, or when the connected task is ending. If a command fails, return the actual error and do not retry indefinitely.

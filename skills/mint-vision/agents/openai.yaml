@@ -1,0 +1,8 @@
+interface:
+  display_name: "Mint Vision"
+  short_description: "Observe a connected Windows screen"
+  default_prompt: "Use Mint Vision to inspect my connected Windows computer when I ask about its screen."
+  brand_color: "#63B995"
+
+policy:
+  allow_implicit_invocation: true

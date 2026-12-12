@@ -1,15 +1,8 @@
-# Local tool audit logs contain per-call test data.
-logs/*.jsonl
-
-# Python and editor artifacts
+.venv/
 __pycache__/
 *.py[cod]
-.venv/
-.idea/
-.vscode/
-
-# Captures are intentionally not persisted by the tool; ignore accidental exports.
-captures/
-*.png
-*.jpg
-*.jpeg
+build/
+dist/
+*.egg-info/
+runtime/
+.pytest_cache/

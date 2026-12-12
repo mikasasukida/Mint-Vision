@@ -1,33 +1,61 @@
-# Mint Vision｜薄荷视觉
+# Mint Vision
 
-Mint Vision connects local Windows context to the existing ChatGPT Dot. It does not create another assistant, model, or speech stack.
+Mint Vision is a Windows Local Skill and helper runtime for OpenAI Dot. It keeps the integration on the local computer: the skill tells Dot how to request screen information, and the Python runtime captures screens, lists windows, reads accessible UI text, and queues detected visual changes.
 
-## Status
+## Current boundary
 
-- Phase 0 feasibility work is complete. The recorded voice-session evidence confirms a fresh local `ping` call returned through the same Dot call without interrupting it; the user has since confirmed the test round is finished. See [docs/test-results.md](docs/test-results.md) for the evidence boundary.
-- Phase 1 implementation now exposes on-demand foreground-window details, connected-monitor enumeration, one-shot screenshots for the full virtual desktop / a selected monitor / the foreground window, and manual screen-change comparison.
-- A local Codex task returned one screenshot to the Dot conversation, and the user confirmed Dot read its text aloud. Version 0.3.2 is documented to call the two-change Notepad observation directly from the local Dot conversation. Repeated delivery during the call still needs a live trial.
-- The separate synthetic MCP Events probe authenticated to Secure MCP Tunnel. The desktop STDIO trial did not establish an event subscription. See [docs/event-probe.md](docs/event-probe.md).
-- The local tools save no screenshot files. The Notepad trial keeps pending screenshots in memory for up to 20 seconds, with a visible consent and stop panel.
-- OCR remains under evaluation because Windows' built-in OCR API requires MSIX package identity, while the MCP server currently runs as a regular Python process.
+Dot can use local skills and start local Work or Codex tasks when the computer is connected. The documented interface does not expose a callback that lets an unrelated local process inject images or events into an already active voice call. The watcher therefore queues events locally; Dot must poll the queue from a local task. This release does not claim continuous voice-stream injection or autonomous voice feedback.
 
-## Install and update
+This repository also contains a private, skills-only plugin package. It has no MCP server, hosted service, or additional model API.
 
-Install or update from the repo-local marketplace with `codex plugin add mint-vision-phase0@mint-vision-local`. The current package version is `0.3.2`. The observation panel uses Python's bundled Tkinter on Windows.
+## Install on Windows
 
-The MCP process uses Python's standard library only and listens on no TCP port. Tool logs are written next to the installed server copy; screenshots, window titles, monitor names, and OCR text are excluded from logs.
+Requirements: Windows 10 or 11, CPython 3.11+, and the ChatGPT desktop app signed in to the account that owns the Dot.
 
-## Project map
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\install-local-skill.ps1
+```
 
-- [docs/research.md](docs/research.md): official extension research, Screenpipe notes, and OCR feasibility.
-- [docs/feasibility.md](docs/feasibility.md): Phase 0 route assessment and evidence status.
-- [docs/architecture.md](docs/architecture.md): Phase 1 capture surface and privacy boundaries.
-- [docs/test-results.md](docs/test-results.md): experiment procedure and recorded evidence.
-- [docs/event-probe.md](docs/event-probe.md): setup and live-call event-delivery experiment.
-- [src/mint_vision_server.py](src/mint_vision_server.py): local MCP server.
-- [src/mint_vision_event_probe.py](src/mint_vision_event_probe.py): separate synthetic MCP Events probe; contains no screen-capture tools.
-- [skills/mint-vision/SKILL.md](skills/mint-vision/SKILL.md): conservative tool-use instructions.
+The installer creates `%LOCALAPPDATA%\MintVision`, creates a virtual environment, installs local Python dependencies, and copies the skill to `%USERPROFILE%\.agents\skills\mint-vision`. Restart the ChatGPT desktop app if Dot does not discover the skill. Connect this computer to Dot and grant local access in Dot's profile.
 
-## Safety scope
+## Try the local interface
 
-`capture_screen` and `check_screen_change` run on demand. `start_window_watch` presents a consent panel for the bounded Notepad trial. It stops on focus loss, the Stop button, two changes, or the time limit. `open_notepad` runs only after an explicit request.
+```powershell
+& "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe" -m mint_vision.cli ping
+& "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe" -m mint_vision.cli status
+& "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe" -m mint_vision.cli get_active_window
+& "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe" -m mint_vision.cli capture_screen
+```
+
+Every command prints one JSON envelope. Screenshots and runtime logs stay under `%LOCALAPPDATA%\MintVision\runtime`. `read_screen_text` reads Windows UI Automation elements; it is not OCR and may miss canvas, video, or inaccessible controls.
+
+## Observe changes
+
+Start a watcher only when asked, then poll for events and stop it when the task is done:
+
+```powershell
+$python = "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe"
+$started = & $python -m mint_vision.cli start_window_watch --interval 0.5 --threshold 0.05 | ConvertFrom-Json
+$watchId = $started.data.watch_id
+& $python -m mint_vision.cli next_window_change --watch_id $watchId --timeout_seconds 30
+& $python -m mint_vision.cli stop_window_watch --watch_id $watchId
+```
+
+The watcher samples at 2 FPS by default, uses a 5% changed-pixel threshold and a 500 ms debounce, and saves an image only when it emits an event. It observes the active window unless you pass `--screen`. It does not notify Dot by itself.
+
+## Computer actions
+
+The helper does not duplicate Dot's native computer-control abilities. `execute_action` and `get_action_result` return an explicit `native_action_required` result until a supported local action contract is verified. In a local Dot task, prefer native controls and inspect the screen after each operation.
+
+## Repository layout
+
+- `skills/mint-vision/` — installable skill and plugin skill resources.
+- `.agents/skills/mint-vision/` — repository-local skill discovery copy.
+- `src/mint_vision/` — local Windows runtime and JSON CLI.
+- `docs/` — architecture, research, voice boundary, and acceptance record.
+- `scripts/` — local installation and environment diagnostics.
+
+## Development status
+
+This is the first clean implementation pass. Package validation is recorded in `docs/test-results.md`; real Dot discovery, live screen capture, OCR, continuous observation, and voice-call acceptance still require a Windows Dot session.

@@ -1,0 +1,18 @@
+{
+  "name": "mint-vision",
+  "version": "0.1.1",
+  "description": "Local Windows screen observation workflows for OpenAI Dot. Includes a Local Skill and companion runtime; no MCP server or external model API.",
+  "author": { "name": "mikasa" },
+  "keywords": ["windows", "local skill", "screen observation", "dot"],
+  "repository": "https://github.com/mikasasukida/Mint-Vision",
+  "skills": "./skills",
+  "interface": {
+    "displayName": "Mint Vision",
+    "shortDescription": "Local Windows screen tools",
+    "longDescription": "Use a connected Windows computer to inspect windows, capture the screen, read accessible UI text, and poll a local visual-change queue. Direct event injection into an active voice call is not exposed by the documented Local Skills interface.",
+    "developerName": "mikasa",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": "Use Mint Vision to inspect my connected Windows computer when I ask about its screen."
+  }
+}
