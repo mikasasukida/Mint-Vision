@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mint-vision-phase0",
+  "version": "0.2.1",
+  "description": "On-demand local Windows visual context tools for Mint Vision.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Mint Vision",
+        "shortDescription": "On-demand local window and screen context.",
+        "longDescription": "On-demand local Windows tools for foreground windows, monitors, one-time screenshots, and manual screen-change checks. Screenshots are not stored; screen-change checks retain only a small in-memory pixel signature.",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "defaultPrompt": [
+          "Mint, call ping and tell me the fresh code.",
+          "Mint, identify the current foreground window.",
+          "Mint, list my connected monitors.",
+          "Mint, capture one screenshot of the active window and describe what is visible."
+        ]
+      }
+    }
+  }
+}
