@@ -28,7 +28,7 @@ The installer creates `%LOCALAPPDATA%\MintVision`, creates a virtual environment
 & "$env:LOCALAPPDATA\MintVision\.venv\Scripts\python.exe" -m mint_vision.cli capture_screen
 ```
 
-Every command prints one JSON envelope. Screenshots and runtime logs stay under `%LOCALAPPDATA%\MintVision\runtime`. `read_screen_text` reads Windows UI Automation elements; it is not OCR and may miss canvas, video, or inaccessible controls.
+Every command prints one JSON envelope. Screenshots and runtime logs stay under `%LOCALAPPDATA%\MintVision\runtime`. `read_screen_text` first requests visible Windows UI Automation text ranges, then falls back to accessible values and control names. It is not OCR, and `partial` is true when the result is known to be limited or includes name-only/value-only content. Windows Terminal may expose its controls without exposing the visible terminal buffer; in that case the command cannot return the terminal's commands or output.
 
 ## Observe changes
 

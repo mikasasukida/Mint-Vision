@@ -24,7 +24,7 @@ Use this skill from a Dot local Work or Codex task on the connected Windows comp
 - For the current app, call `get_active_window`.
 - For a list of open windows, call `list_windows`.
 - For a screenshot, call `capture_screen` or `capture_window`. The result contains a local image path. Inspect that image only with a host-provided local image-reading capability. A path by itself is not visual evidence; if no image-reading capability is available, say so and do not pretend to have seen the image.
-- For visible text, call `read_screen_text`. This uses Windows UI Automation names and values, not optical character recognition. It may return partial or no text for canvas-based apps, video, games, remote desktops, and inaccessible controls.
+- For visible text, call `read_screen_text`. It requests visible Windows UI Automation `TextPattern` ranges, then falls back to accessible values and control names. It is not optical character recognition. Check `partial`, `truncated`, and the source counts before treating the result as screen content. Some Windows Terminal configurations expose labels but not the terminal buffer; if the response contains only items from `uia_name`, report that the command/output text was unavailable. Canvas-based apps, video, games, remote desktops, and inaccessible controls may also return partial or no text.
 - Do not include screenshot pixels or UI text in logs or send them to external services.
 
 ## Watching for changes

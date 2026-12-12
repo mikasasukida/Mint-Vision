@@ -24,7 +24,7 @@ No documented callback currently connects the queue directly to an active voice 
 - `cli.py` is a short-lived command interface. It emits one normalized JSON envelope and returns.
 - `capture.py` reads the desktop or an identified window and writes PNGs under the user's local runtime directory.
 - `windows.py` uses Win32 APIs for active-window and top-level window information.
-- `ocr.py` enumerates accessible UI Automation text only. Optical OCR is intentionally not claimed.
+- `ocr.py` reads visible UI Automation `TextPattern` ranges when available, then falls back to `ValuePattern` values and control names. `partial` flags known limits; this is not OCR and cannot guarantee a complete screen transcription. Some apps, including Windows Terminal configurations, may expose control labels without exposing their visible text buffer.
 - `watcher.py` starts a detached local process, samples the active or specified window by default (whole desktop only with `--screen`), compares frames, and appends events to JSONL. A Local Skill must poll the queue.
 - `actions.py` reports `native_action_required`; computer operation stays with Dot's native controls until a supported local API is verified.
 

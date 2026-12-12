@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mint-vision",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local Windows screen observation workflows for OpenAI Dot. Includes a Local Skill and companion runtime; no MCP server or external model API.",
   "author": { "name": "mikasa" },
   "repository": "https://github.com/mikasasukida/Mint-Vision",
