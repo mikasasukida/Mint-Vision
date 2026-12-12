@@ -7,15 +7,17 @@ if ($env:OS -ne 'Windows_NT') {
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $installRoot = Join-Path $env:LOCALAPPDATA 'MintVision'
 $skillSource = Join-Path $repoRoot 'skills\mint-vision'
+$runtimeSource = Join-Path $repoRoot 'src\mint_vision'
+$runtimeTarget = Join-Path $installRoot 'src\mint_vision'
 $skillTarget = Join-Path $env:USERPROFILE '.agents\skills\mint-vision'
 
 if (-not (Test-Path -LiteralPath $skillSource)) {
     throw "Skill source not found: $skillSource"
 }
 
-New-Item -ItemType Directory -Path (Join-Path $installRoot 'src') -Force | Out-Null
+New-Item -ItemType Directory -Path $runtimeTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $skillTarget -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repoRoot 'src\mint_vision') -Destination (Join-Path $installRoot 'src\mint_vision') -Recurse -Force
+Get-ChildItem -LiteralPath $runtimeSource -Force | Copy-Item -Destination $runtimeTarget -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot 'pyproject.toml') -Destination $installRoot -Force
 Get-ChildItem -LiteralPath $skillSource -Force | Copy-Item -Destination $skillTarget -Recurse -Force
 
