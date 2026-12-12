@@ -52,6 +52,7 @@ Screenpipe 是 Phase 1 候选，不是 Phase 0 依赖。它适合事件驱动活
 |---|---|---|
 | ChatGPT Voice Live + 手动图片 | Live 语音可在同一 chat 接收用户手动添加的文字和图片，并继续语音回应。 | 这是用户添加单张图片，不是本地程序持续推帧。官方没有说明 Dot 进行中的电话能否由 Appshot 快捷键把图像加入正在通话的同一上下文。 |
 | Windows Appshots | Windows 桌面支持双 Alt 截取前台应用窗口，也可设为 Current chat；连续 appshots 会添加到同一 chat，并作为附件存入本地 session file。 | 一次热键对应一次附件。官方文档没有说明它会被活跃 Dot 语音回合读取，更没有描述自动连续采集。适合作为验证“单张图能否进入当前通话”的低成本实验，不等于共享视频流。 |
+| Windows Computer Use | 官方支持 Work/Codex 在 Windows 查看和操作前台 GUI；Dot 可在已连接电脑上启动本机 Work/Codex 任务，Voice 可协调独立任务并把进度和结果带回语音对话。 | 这是任务主动观察/操作桌面，不是持续视频帧流。需实测能否在 Dot 通话不中断时运行一个有时限、只读观察的本机任务，并把屏幕变化及时播报回该通话。 |
 | MCP 工具 | ChatGPT 通过模型选工具、服务端返回结果、模型继续对话。用户已经报告 `capture_screen` 和 `list_monitors` 测试通过；其中截图是按需单张调用。 | 工具被调用才采图，不能自行将下一帧送入通话。工具结果返回同一 Dot 通话只证明回合内工具联动，不证明持续视觉输入。 |
 | MCP Events | 官方支持 Dot 订阅 MCP 事件；事件经已签名 webhook 送到订阅 chat，ChatGPT 异步处理并按指令响应。 | 需要 Streamable HTTP 或 MCP 2.0 HTTP、持久化订阅和可访问的 HTTPS 回调，不适配当前本机 stdio 插件。官方未承诺事件进入正在进行的语音回合，也未定义图像输入格式；事件 body 上限 256 KiB。可先用于合成文本事件验证异步通知，不应作为实时图像流。 |
 | Realtime API | Realtime API 支持语音输入/输出与图像输入。当前 `gpt-realtime-2.1` 模态说明标为 image input、video unsupported。 | 需要自行管理 API 会话/客户端；不会自动继承 Dot 的身份、记忆、原生语音和既有工具体系，并有 API 费用，不符合优先目标。 |
@@ -60,18 +61,18 @@ Screenpipe 是 Phase 1 候选，不是 Phase 0 依赖。它适合事件驱动活
 
 **官方确认**：Windows ChatGPT Desktop 有按键触发的单次 Appshot，并可指定 Current chat；Voice 可把独立任务的进度、阻塞项和结果带回语音对话；Dot 支持 MCP Events，事件送达订阅 chat 后异步处理；Realtime API 可在语音 session 内接收 image input。
 
-**尚未知**：Windows Appshot 是否能进入正在进行的 Dot 通话并让语音模型读取；MCP Events 到达时 Dot 是否会在当前通话内语音回应；事件之后调用本机 MCP 截图是否把图像交给同一语音回合。
+**尚未知**：Windows Computer Use 本机任务能否在进行中的 Dot 通话期间持续观察并及时回报屏幕变化；MCP Events 到达时 Dot 是否会在当前通话内语音回应；事件之后调用本机 MCP 截图是否把图像交给同一语音回合。用户提交的 Appshot 截图显示“无法附加应用快照”，且用户已明确不采用该单张附件路线。
 
 **技术推断**：MCP Events 可能实现“屏幕变化通知 → Dot 收到提示 → 再调用本机截图工具”，但现有文档只保证异步事件处理，不保证回到活跃语音通话；每次截图仍是单张图，不能称为视频流或已证明的实时共享。先用无屏幕数据的合成文本事件验证 Dot 的事件送达与语音行为，再决定是否接本机视觉 watcher。
 
 ### 推荐的验证顺序
 
-1. 在 Windows 设置 Appshot destination 为 `Current chat`，选中 Mint 的 Dot 对话并开始通话。切到无敏感信息的软件，按双 Alt 发送一次 Appshot；随后直接语音询问画面里一项没有提前告诉 Dot 的细节。记录附件是否落在同一对话、语音是否读对、通话是否持续。更换屏幕内容后再发第二张，验证新鲜度。
-2. 将结果分为“附件进入同一对话”和“活动语音回合实际读懂图片”两项；前者通过不代表后者通过，也不代表持续共享。
-3. 只有在 Appshot 测试后仍有必要，且账号/工作区可使用 MCP Events 时，才搭建单一 `test.event` 合成文本事件；不先采集或发送屏幕数据。
-4. 让 Dot 在普通订阅 chat 与进行中的 voice call 两种场景分别订阅；触发一条合成事件，记录事件消息落点、是否在当前通话语音回应、是否创建新任务/线程、延迟和取消订阅效果。官方文档保证异步事件送达订阅 chat，不保证进入活跃语音回合。
-5. 若事件只到达 chat 或异步任务，就将其限定为主动提醒路线。只有实测语音回合能接续工具调用后，再测试它是否能调用 `capture_screen`。
-6. 只有上述链路成立后，才实现本机可见开关的低频变化 watcher；先发送窗口切换/变化摘要，再单独评估是否发送图像。若不能回到同一语音通话，则不把它包装为实时共享能力。
+1. 保持 Mint 的 Dot 语音通话，要求 Dot 启动一个在已连接 Windows 电脑上运行的本机 Work/Codex Computer Use 任务，限定 30 秒、只观察不点击/输入/更改内容，并在同一语音对话中报告屏幕变化。
+2. 使用无敏感窗口和不提前告知 Dot 的可见测试内容。记录本机任务是否启动、是否出现权限确认、语音通话是否持续、变化是否被及时观察与语音播报、延迟和任务结果落点。
+3. 区分“任务完成后总结”和“观察期间的及时播报”。只有后者多轮成功，才将 Computer Use 视为实时联动候选；这仍不等于原始连续视频流。
+4. 若 Computer Use 只在任务结束后返回结果，再用 MCP Events 的合成文本事件验证能否推送状态到 Dot；它需要 HTTP plugin、持久化订阅和 HTTPS webhook，官方只保证异步送达订阅 chat。
+5. 若事件只到达 chat/Activity 或独立任务，就把它限定为异步提醒。只有结果能回到活跃语音回合后，才测能否继续调用本机 MCP 截图工具。
+6. 只有上述链路通过后，才实现本机可见开关的低频变化 watcher。先测试窗口变化通知，再单独评估图像；若无法及时反馈到同一语音通话，就不称作实时屏幕共享。
 
 公开文档：
 
@@ -80,6 +81,7 @@ Screenpipe 是 Phase 1 候选，不是 Phase 0 依赖。它适合事件驱动活
 - [ChatGPT Voice Desktop 与 Appshot context](https://learn.chatgpt.com/docs/features/voice)
 - [Dot messaging and calls](https://learn.chatgpt.com/docs/dots/channels)
 - [ChatGPT desktop changelog](https://learn.chatgpt.com/docs/changelog?type=chatgpt-desktop-app)
+- [Computer Use on Windows](https://learn.chatgpt.com/docs/computer-use)
 - [MCP Events](https://developers.openai.com/plugins/build/mcp-events)
 - [Realtime API conversation guide](https://developers.openai.com/api/docs/guides/realtime-conversations)
 - [gpt-realtime-2.1 modalities](https://developers.openai.com/api/docs/models/gpt-realtime-2.1)

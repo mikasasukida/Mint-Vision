@@ -8,18 +8,19 @@
 |---|---|---|---|
 | S | Dot 原生语音 + Local Skills | **官方确认**Dot 可使用连接电脑的本地技能。最少偏离原生 Dot 的扩展方案。 | Skill 是否能在持续通话回合里发起本地脚本调用、拿回动态数据和图片，以及是否不中断语音：**未知**。 |
 | A | Dot 原生语音 + 本机 MCP 插件 | **官方确认**ChatGPT Desktop 插件可以运行本机 stdio MCP；需要本地线程。普通 remote MCP 对应公开 HTTPS 或 Secure MCP Tunnel。 | 本机 `ping` 已在 Dot 通话期间返回且通话未中断。活动窗口和图像工具在同一语音通话中的识别与可见性仍需单独记录。 |
-| B | Dot 委派 Work/Codex 并回传结果 | ChatGPT Voice 可协调独立任务，并把进度、阻塞项和结果带回语音对话：**官方确认**。Dot 也可协调 Work/Codex；具体本机任务和本机 MCP 的可达性仍需验证。 | 官方支持语音内任务协调，但不代表独立任务能把本地 MCP 图像插入活动语音回合。需用本机轻量任务记录实际返回方式和延迟。 |
+| B | Voice 协调本机 Work/Codex Computer Use | Dot 可在已连接电脑上启动本机 Work/Codex 任务；Voice 可协调任务并把进度、阻塞项和结果带回语音对话：**官方确认**。Windows Work/Codex Computer Use 可查看并操作前台 GUI。 | 能否在 Dot 通话不中断时持续观察屏幕并及时语音播报变化：**未知**。先做有时限、只读观察实验；任务完成后总结不算实时通过。 |
 | C | 其他官方扩展 | Skills、Plugins、Connected Apps、本机访问权限为当前公开扩展面：**官方确认**。 | 未发现受支持的私人“注入内容到正在运行语音回合”接口。不能通过读取客户端数据库、抓包或模拟内部 API 实现。 |
 | D | 独立 Realtime API 桌面客户端 | API 路线可开发。 | 不继承 Dot 的人格/记忆/工具和账号通话；本阶段不开始。 |
 
 ## 当前最强结论
 
-官方产品面已提供多条本机扩展入口。已在当前 Dot 通话观察到本机 MCP `ping` 的新码与本地日志匹配，用户确认通话未中断，证明当前客户端/账号路径至少能在该语音会话里调用并返回一项本机工具。Voice 有文档说明可把委派任务结果带回语音对话；Windows Appshots 也可选当前 chat，但是否被活跃 Dot 语音回合读取仍需实测。因此 Phase 1 先验证单张图能否在通话中被理解，不推断持续共享：
+官方产品面已提供多条本机扩展入口。已在当前 Dot 通话观察到本机 MCP `ping` 的新码与本地日志匹配，用户确认通话未中断，证明该语音会话至少能调用并返回一项本机工具。用户提供的 Windows Appshot 失败提示证明单张附件路线在当前客户端未成功，且用户已明确不希望继续该路线。下一步改测 Voice 是否能协调一个本机 Computer Use 任务，在同一通话中及时回报屏幕变化：
 
 1. Phase 0：本地 MCP 握手、随机 `ping`、本机日志、Dot 通话 `ping` 连续性已记录；用户确认 Phase 0 测试轮结束。
 2. Phase 1：用户已报告 `capture_screen` 与 `list_monitors` 测试完成，并确认截图按需返回仍不同于实时共享；本记录尚未包含图像准确度、语音模式和延迟。
-3. 先测试 Windows Appshot 设为 Current chat 后能否进入正在进行的 Dot 通话，并区分“附件出现”与“语音模型读懂图片”。若未通过，再用合成文本 MCP Event 分别验证 Dot 普通订阅 chat 与活跃语音通话；Events 目前只可确认异步送达订阅 chat。
-4. `check_screen_change` 和 Work/Codex 路线仍保持单独实验；事件/截图返回同一 Dot chat 不能自动视为语音回合内实时共享。
+3. 进行 30 秒只读本机 Computer Use 观察：确认本机任务启动、权限、语音连续性和屏幕变化播报时延；区分任务结束后的总结与观察期间的及时反馈。
+4. 若只在任务结束后反馈，再用合成文本 MCP Event 验证异步通知到 Dot chat 的能力；官方不保证它会进入活跃语音回合。
+5. `check_screen_change` 和持续采集仍保持单独实验；事件或最终任务结果返回 Dot chat 不能自动视为实时共享。
 
 如果文本成功、语音失败，失败层可能是语音入口不暴露 MCP、Dot 委派到不同线程、local/remote thread 边界，或账号/工作区权限。需根据客户端显示和日志定位；不能通过单一失败断言模型不支持视觉理解。
 
@@ -29,4 +30,4 @@
 - Phase 0 旧版插件已注册并安装。旧版 MCP host 暴露五个工具；实际 `ping` 调用成功且缓存日志匹配。用户报告 Dot 通话期间返回新码且通话未中断。
 - 调用日志只记录时间、工具、耗时、结果状态、request ID 和 ping 随机码；不会记录截图、窗口标题或屏幕文本。
 - 截图返回 MCP image content；不落盘。PNG 输出默认最长边 1920，可按参数调到最多 4096。
-- Phase 1 源码已增加窗口/显示器目标截图和手动变化检测。用户报告 `capture_screen`、`list_monitors` 已测试；`check_screen_change`、Appshot 在活跃通话中的视觉输入与 MCP Events 还未在本记录中验证。OCR 与鼠标/键盘控制尚未实现。
+- Phase 1 源码已增加窗口/显示器目标截图和手动变化检测。用户报告 `capture_screen`、`list_monitors` 已测试；`check_screen_change`、本机 Computer Use 观察反馈和 MCP Events 还未在本记录中验证。OCR 与鼠标/键盘控制尚未实现。

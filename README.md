@@ -6,7 +6,7 @@ Mint Vision connects local Windows context to the existing ChatGPT Dot. It does 
 
 - Phase 0 feasibility work is complete. The recorded voice-session evidence confirms a fresh local `ping` call returned through the same Dot call without interrupting it; the user has since confirmed the test round is finished. See [docs/test-results.md](docs/test-results.md) for the evidence boundary.
 - Phase 1 implementation now exposes on-demand foreground-window details, connected-monitor enumeration, one-shot screenshots for the full virtual desktop / a selected monitor / the foreground window, and manual screen-change comparison.
-- The user reports `capture_screen` and `list_monitors` were tested and confirms that on-demand screenshot calls differ from continuous screen sharing. Proactive event delivery and live voice-frame injection remain under research.
+- The user reports `capture_screen` and `list_monitors` were tested and confirms that on-demand screenshot calls differ from continuous screen sharing. A Windows Appshot attempt returned “无法附加应用快照”; the user does not want the one-shot Appshot route. Next, test whether a voice-delegated local Computer Use task can report screen changes during the same call. Continuous frame injection remains unverified.
 - Screenshots are returned once and never written to disk. Change comparison retains only a 32×18 sampled RGB signature in memory between explicit calls. No background screen recording is implemented.
 - OCR remains under evaluation because Windows' built-in OCR API requires MSIX package identity, while the MCP server currently runs as a regular Python process.
 
