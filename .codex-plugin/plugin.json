@@ -1,6 +1,6 @@
 {
   "name": "mint-vision",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Local Windows screen observation workflows for OpenAI Dot. Includes a Local Skill and companion runtime; no MCP server or external model API.",
   "author": { "name": "mikasa" },
   "keywords": ["windows", "local skill", "screen observation", "dot"],

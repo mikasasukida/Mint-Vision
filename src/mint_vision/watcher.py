@@ -123,6 +123,7 @@ def start_window_watch(interval: float = 0.5, threshold: float = 0.05,
     finally:
         worker_log.close()
 
+    (folder / "worker.pid").write_text(str(int(process.pid)), encoding="ascii")
     status = {
         "watch_id": watch_id,
         "state": "running",
@@ -133,6 +134,7 @@ def start_window_watch(interval: float = 0.5, threshold: float = 0.05,
         "expected_frames": math.ceil(duration_seconds / interval) if mode == "interval" else None,
         "threshold": threshold if mode == "change" else None,
         "debounce_ms": debounce_ms if mode == "change" else 0,
+        "frames_emitted": 0,
         "scope": "screen" if screen else "window",
         "target_hwnd": target["hwnd"] if target else None,
         "window_title": target["title"] if target else None,
@@ -141,23 +143,6 @@ def start_window_watch(interval: float = 0.5, threshold: float = 0.05,
                    "process_name": target["process_name"]} if target else None,
         "queue_path": str(folder / "events.jsonl"),
     }
-    # The detached worker may already have emitted a frame or even completed.
-    # Merge launch metadata without overwriting its newer state or frame count.
-    try:
-        persisted = json.loads((folder / "status.json").read_text(encoding="utf-8"))
-    except Exception:
-        persisted = {}
-    dynamic_keys = {"state", "pid", "frames_emitted", "stopped_at", "error_code"}
-    for key, value in status.items():
-        if key not in dynamic_keys:
-            persisted[key] = value
-    if persisted.get("state") == "starting":
-        persisted["state"] = "running"
-    persisted.setdefault("state", "running")
-    persisted.setdefault("pid", int(process.pid))
-    persisted.setdefault("frames_emitted", 0)
-    _write_json(folder / "status.json", persisted)
-    status.update({key: persisted[key] for key in ("state", "frames_emitted")})
     return status
 
 
@@ -178,8 +163,17 @@ def watch_status(watch_id: str) -> dict[str, Any]:
         raise VisionError("watch_not_found", "No watcher exists for this ID.")
     status = json.loads(path.read_text(encoding="utf-8"))
     pid = status.get("pid")
+    pid_path = folder / "worker.pid"
+    if not pid and pid_path.exists():
+        try:
+            pid = int(pid_path.read_text(encoding="ascii").strip())
+            status["pid"] = pid
+        except (OSError, ValueError):
+            pid = None
     if status.get("state") in {"starting", "running", "stopping"} and pid:
         status["process_alive"] = _process_alive(int(pid))
+        if status["state"] == "starting" and not status["process_alive"]:
+            status.update({"state": "error", "error_code": "worker_not_started"})
     return status
 
 
