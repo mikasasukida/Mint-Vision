@@ -88,18 +88,25 @@
 - **尚无记录**：`check_screen_change` 的首次基线、第二次比较、显示器边界、多显示器坐标及变化误报情况。
 - 屏幕变化比较在 server 进程内保留 32×18 RGB 特征样本；首调建立基线，不表示屏幕未发生变化。
 - OCR 尚未实现。Windows OCR API 有 MSIX package identity 限制，具体结论及候选方案见 [research.md](research.md#ocr-provider-check)。
-- 下一次现场实验转向实时观察：测试 Dot Voice 能否协调本机 Work/Codex Computer Use 任务，在通话持续时及时回报屏幕变化。Windows Appshot 曾显示“无法附加应用快照”，且用户已拒绝此单张附件路线。详细路线见 [research.md](research.md#持续视觉输入与-dot-实时语音)。
+- 下一次现场实验按 [event-probe.md](event-probe.md) 执行：经 Secure MCP Tunnel 接入独立 `test.event` 探针，在活跃语音中订阅，再从外部 PowerShell 触发随机码。用户已拒绝单张 Appshot 路线。
+
+### MCP Events probe implementation (2026-12-12)
+
+- Added `src/mint_vision_event_probe.py`, a separate server that advertises only synthetic `test.event` and `event_probe_status`; it has no screen capture or computer-control tools.
+- `scripts/event-probe-smoke.ps1` passed local checks for MCP event discovery, Standard Webhooks signatures, unsafe callback URL rejection, DPAPI-encrypted subscription persistence, callback challenge handling, subscribe/unsubscribe, and probe status.
+- Downloaded the official OpenAI `tunnel-client` v0.0.23 Windows amd64 release. SHA-256 matched the release `SHA256SUMS.txt`; the binary bundle is installed under `%LOCALAPPDATA%\MintVision\tools\tunnel-client\v0.0.23`.
+- The actual OpenAI tunnel, ChatGPT plugin discovery, webhook delivery, and Dot live-call response are **not yet tested**. They require a Platform tunnel ID and a runtime key with Tunnels Read + Use; never paste either key into chat.
 
 ### Appshot 失败记录（2026-12-12）
 
 - 用户提供的截图中出现三条“无法附加应用快照”错误提示；未附加成功。
-- 这只证明 Appshot 附件路径失败，未测试 Dot 对画面的识别能力。
-- 用户明确表示不采用单张 Appshot 路线；后续实验转向同一语音通话中的连续或及时视觉反馈。
+- 用户明确表示不采用单张 Appshot 路线；后续只记录为已排除的附件分支，不再继续排障。
 
-### Phase 1 实时观察现场流程
+### 实时画面推送现场流程
 
-1. 保持 Mint 的 Dot 语音通话，要求它启动一个在已连接 Windows 电脑上运行的 Work/Codex Computer Use 任务，限定 30 秒，只观察、不点击、不输入、不更改内容，并把变化及时报告回当前语音对话。
-2. 准备一个无敏感窗口，显示一项用户临时生成且未提前告诉 Dot 的短标记；观察期间由用户改变标记一到两次。遇到 Computer Use 权限请求时，先核对任务只读范围再决定是否允许。
-3. 记录本机任务是否启动、权限提示、语音通话是否持续、是否读取到每次新标记、报告发生在观察期间还是任务完成后，以及估算延迟。
-4. 判定：观察期间多次准确更新并在同一通话中及时播报，记为“任务驱动的实时观察候选”，仍不是持续视频流；只在任务结束后总结，记为异步任务回传，不算实时通过。
-5. 若本机 Computer Use 不能及时回报，再评估 MCP Events 合成文本实验；该路线只用于验证异步通知能否进入当前 Dot 通话，不先接入屏幕图像。
+1. 将本机 MCP 服务通过 OpenAI Secure MCP Tunnel 接入支持 MCP Events 的自定义插件。先只暴露合成事件，不启动屏幕采集。
+2. 保持 Mint 的 Dot 语音通话，让 Dot 订阅 `test.event`；每次触发都生成新的随机码并留下本地日志。
+3. 触发事件后核对 callback 是否成功、Dot 是否在原语音对话中准确读出随机码、通话是否持续、是否另开任务/线程及端到端延迟。
+4. 文字事件通过后，请 Dot 在同一语音对话调用已验证的 `capture_screen`，核对图片内容、回答准确度和语音连续性。
+5. 只有事件与图像工具两段都通过后，才实现有明确启停的变化 watcher。watcher 按变化取帧，只在内存短时缓存；记录从画面变化到 Dot 语音反馈的时延。
+6. 若 MCP Events 只到订阅 chat 或异步任务，记录它未进入当前语音回合；本地持续截图本身不算实时视觉通过。
