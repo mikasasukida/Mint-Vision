@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('init', 'doctor', 'run', 'emit')]
+    [ValidateSet('init', 'doctor', 'run', 'start', 'emit')]
     [string]$Action = 'run',
     [string]$TunnelId
 )
@@ -56,6 +56,11 @@ $apiKey = $null
 try {
     if ($Action -eq 'doctor') {
         & $tunnelClient doctor --profile $profile --explain
+    }
+    elseif ($Action -eq 'start') {
+        & $tunnelClient doctor --profile $profile --explain
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $tunnelClient run --profile $profile
     }
     else {
         & $tunnelClient run --profile $profile

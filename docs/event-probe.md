@@ -17,19 +17,13 @@ MCP Events is asynchronous and the official documentation describes delivery to 
    ```
 
    This configures the tunnel client to launch `src/mint_vision_event_probe.py` over stdio. The server only exposes the synthetic test event and an event-status tool.
-4. Run the readiness check. The script asks for the runtime API key in a hidden console prompt; do not paste the key into chat or a config file:
+4. Start the tunnel client. The script asks for the runtime API key in a hidden console prompt, runs `doctor`, and starts the client if the checks pass. Keep this PowerShell window open; do not paste the key into chat or a config file:
 
    ```powershell
-   .\scripts\run-event-probe.ps1 doctor
+   .\scripts\run-event-probe.ps1 start
    ```
 
-5. Start the tunnel client and leave that terminal running:
-
-   ```powershell
-   .\scripts\run-event-probe.ps1 run
-   ```
-
-6. In ChatGPT Desktop, add a custom MCP server using the Secure MCP Tunnel connection, choose the same tunnel and workspace, create it as a plugin, then rescan the server so `test.event` appears. The existing local `Mint Vision` plugin remains unchanged.
+5. In ChatGPT Desktop, add a custom MCP server using the Secure MCP Tunnel connection, choose the same tunnel and workspace, create it as a plugin, then rescan the server so `test.event` appears. The existing local `Mint Vision` plugin remains unchanged.
 
 ## Run the Dot voice experiment
 
