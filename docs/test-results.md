@@ -95,7 +95,7 @@
 - Added `src/mint_vision_event_probe.py`, a separate server that advertises only synthetic `test.event` and `event_probe_status`; it has no screen capture or computer-control tools.
 - `scripts/event-probe-smoke.ps1` passed local checks for MCP event discovery, Standard Webhooks signatures, unsafe callback URL rejection, DPAPI-encrypted subscription persistence, callback challenge handling, subscribe/unsubscribe, and probe status.
 - Downloaded the official OpenAI `tunnel-client` v0.0.23 Windows amd64 release. SHA-256 matched the release `SHA256SUMS.txt`; the binary bundle is installed under `%LOCALAPPDATA%\MintVision\tools\tunnel-client\v0.0.23`.
-- The actual OpenAI tunnel, ChatGPT plugin discovery, webhook delivery, and Dot live-call response are **not yet tested**. They require a Platform tunnel ID and a runtime key with Tunnels Read + Use; never paste either key into chat.
+- At this point the authenticated OpenAI tunnel, ChatGPT plugin discovery, webhook delivery, and Dot live-call response were **not yet tested**. Later runtime logs record successful tunnel metadata retrieval; connector and voice delivery are still unverified.
 
 ### Tunnel startup attempt and local correction (2026-12-12)
 
@@ -104,7 +104,14 @@
 - Corrected `scripts/run-event-probe.ps1` to give tunnel-client a forward-slash path and to accept pasted runtime keys through a hidden secure prompt. Updated the current user's tunnel profile at `%APPDATA%\tunnel-client\mint-vision-event-probe.yaml` to use `D:/1/Mint-Vision/src/mint_vision_event_probe.py`.
 - Added a one-shot read-only tunnel metadata lookup before `run`, using the same runtime key and suppressing any ambient admin key, so an invalid key exits before the long-running poller can retry. The lookup validates key acceptance and Tunnel Read access; Tunnel Use still requires the actual runtime connection.
 - After correction: PowerShell parsing, Python syntax, `event-probe-smoke.ps1`, tunnel-client static `doctor`, and direct MCP stdio `initialize` / `events/list` / `tools/list` checks all passed.
-- Still unverified: tunnel authentication with a valid Runtime API key, connector discovery, event callback delivery, and whether Dot speaks an event during the same active voice call.
+- Still unverified at this stage: connector discovery, event callback delivery, and whether Dot speaks an event during the same active voice call. The runtime logs supplied later record tunnel metadata retrieval and poller startup.
+
+### Tunnel authenticated and ready (2026-12-12 20:18 +08)
+
+- User-pasted runtime logs show tunnel metadata successfully fetched and the control-plane poller started, with no 401 response in the supplied excerpt.
+- A local read-only check returned `/readyz = ready`; the tunnel-client and Python probe child processes were running.
+- `/health/mcp` reported `status: unknown`, `state: not_observed`, `initialize_epoch: 0`, and no `tools/list` result. This means the local bridge is up, but no ChatGPT MCP initialization/tool-discovery request had been observed at the time of inspection.
+- Event subscription, callback delivery, and Dot voice response remain untested.
 
 ### Appshot 失败记录（2026-12-12）
 
