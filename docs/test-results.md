@@ -113,6 +113,11 @@
 - `/health/mcp` reported `status: unknown`, `state: not_observed`, `initialize_epoch: 0`, and no `tools/list` result. This means the local bridge is up, but no ChatGPT MCP initialization/tool-discovery request had been observed at the time of inspection.
 - Event subscription, callback delivery, and Dot voice response remain untested.
 
+### Desktop STDIO tool discovery (2026-12-12)
+
+- The user saved the direct STDIO entry in ChatGPT Desktop. The current Codex desktop session discovered `event_probe_status` and received `{"event":"test.event","active_subscriptions":0}`. This confirms the local tool responds through that entry without using the Tunnel for the tool call.
+- The official [MCP Events guide](https://developers.openai.com/plugins/build/mcp-events) lists HTTP transports for event subscriptions. Dot event discovery, a real subscription, and delivery into the active call still require separate evidence.
+
 ### Appshot 失败记录（2026-12-12）
 
 - 用户提供的截图中出现三条“无法附加应用快照”错误提示；未附加成功。

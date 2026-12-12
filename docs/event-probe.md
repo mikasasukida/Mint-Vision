@@ -6,7 +6,13 @@ The probe sends a fresh random text code to the ChatGPT chat that subscribed to 
 
 MCP Events is asynchronous and the official documentation describes delivery to the subscribed chat. It does not guarantee that an event will be spoken during an already-active voice call. Record a chat-only result as partial, not live visual sharing.
 
-## Before the live test
+## Desktop STDIO check
+
+1. In ChatGPT Desktop, add a custom MCP server using STDIO. Use `py.exe` as the startup command, `-3` and the absolute path to `src/mint_vision_event_probe.py` as separate arguments, and the repository root as the working directory.
+2. Call `event_probe_status` in the Desktop session. A response confirms the local tool is available in that session. The status tool reports only the number of active subscriptions.
+3. Try the voice experiment below. The [MCP Events guide](https://developers.openai.com/plugins/build/mcp-events) documents HTTP transports for event subscriptions. A local STDIO tool response does not establish that Dot can discover or subscribe to the event. If it cannot, record the result and check eligibility for the HTTP connection before retrying.
+
+## Secure MCP Tunnel setup
 
 1. Create an OpenAI Platform tunnel and associate it with the ChatGPT workspace used by Dot. Creating or editing the tunnel requires Tunnels Read + Manage; running it and selecting it in ChatGPT requires Tunnels Read + Use. See the [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels).
 2. Download the official `tunnel-client` release for Windows x64 and verify its checksum against the release's `SHA256SUMS.txt`.
@@ -23,7 +29,7 @@ MCP Events is asynchronous and the official documentation describes delivery to 
    .\scripts\run-event-probe.ps1 start
    ```
 
-5. In ChatGPT Desktop, add a custom MCP server using the Secure MCP Tunnel connection, choose the same tunnel and workspace, create it as a plugin, then rescan the server so `test.event` appears. The existing local `Mint Vision` plugin remains unchanged.
+5. In an eligible ChatGPT web workspace, open Plugins and add a custom MCP server using the Secure MCP Tunnel connection. Choose the same tunnel and workspace, create the plugin, and check whether `test.event` appears on its detail page. See the [custom MCP connection guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
 ## Run the Dot voice experiment
 
