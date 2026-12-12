@@ -29,4 +29,6 @@ The previous GitHub history records an MCP-based experiment, including one `ping
 
 ## OCR decision
 
-The first release reads accessible names and values through Windows UI Automation. Microsoft documents `Windows.Media.Ocr` as supported only for desktop apps with package identity; this Python helper is not packaged with identity. OCR needs a separately verified local implementation and is not represented as working here.
+Version 0.1.2 requests visible text ranges through Windows UI Automation `TextPattern`, then falls back to accessible values and names. In the user's Windows Terminal trial on version 0.1.1, UI Automation returned window/control labels but no visible PowerShell commands or output, and the old response incorrectly reported `partial: false`. The 0.1.2 response now marks name/value-only results as partial; the user's rerun is still needed to learn whether this Terminal configuration exposes its buffer through `TextPattern`.
+
+Microsoft documents `Windows.Media.Ocr` as supported only for desktop apps with package identity (MSIX). The Local Skill launches an ordinary Python process without that identity, so installing a Python projection alone does not establish that the Windows OCR API can run here. OCR remains unimplemented; a separately packaged bridge or another offline engine needs evaluation before choosing that dependency.
