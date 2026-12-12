@@ -6,14 +6,14 @@ Mint Vision connects local Windows context to the existing ChatGPT Dot. It does 
 
 - Phase 0 feasibility work is complete. The recorded voice-session evidence confirms a fresh local `ping` call returned through the same Dot call without interrupting it; the user has since confirmed the test round is finished. See [docs/test-results.md](docs/test-results.md) for the evidence boundary.
 - Phase 1 implementation now exposes on-demand foreground-window details, connected-monitor enumeration, one-shot screenshots for the full virtual desktop / a selected monitor / the foreground window, and manual screen-change comparison.
-- The user reports `capture_screen` and `list_monitors` were tested. The capture works on demand; the next milestone is to push change-triggered frames into the same active Dot voice conversation. The push path is still unverified. Appshots are not the selected route.
-- A separate synthetic MCP Events probe is ready for Secure MCP Tunnel testing. It sends only a fresh random text code; the OpenAI tunnel and same-call Dot delivery have not yet been tested. See [docs/event-probe.md](docs/event-probe.md).
-- Screenshots are returned once and never written to disk. Change comparison retains only a 32×18 sampled RGB signature in memory between explicit calls. No background screen recording is implemented.
+- A single local task returned a fresh screenshot to the original Dot conversation, and the user confirmed Dot read its text aloud in the same call. Version 0.3.1 adds a short Notepad observation for testing two change-triggered updates from one task. Repeated delivery during the call still needs a live trial.
+- The separate synthetic MCP Events probe authenticated to Secure MCP Tunnel. The desktop STDIO trial did not establish an event subscription. See [docs/event-probe.md](docs/event-probe.md).
+- The local tools save no screenshot files. The Notepad trial keeps pending screenshots in memory for up to 20 seconds, with a visible consent and stop panel.
 - OCR remains under evaluation because Windows' built-in OCR API requires MSIX package identity, while the MCP server currently runs as a regular Python process.
 
 ## Install and update
 
-The repo-local marketplace is a local test source. The current package version is `0.2.1`, and the local Codex plugin CLI reports it installed and enabled. Its command is `codex plugin add mint-vision-phase0@mint-vision-local`. The already-open conversation can retain the old tool schema; restart or reopen the ChatGPT Desktop host before expecting the Phase 1 tools and screenshot parameters to appear.
+Install or update from the repo-local marketplace with `codex plugin add mint-vision-phase0@mint-vision-local`. The current package version is `0.3.1`. Open a new local task after updating so it can discover the new tool schema. The observation panel uses Python's bundled Tkinter on Windows.
 
 The MCP process uses Python's standard library only and listens on no TCP port. Tool logs are written next to the installed server copy; screenshots, window titles, monitor names, and OCR text are excluded from logs.
 
@@ -30,4 +30,4 @@ The MCP process uses Python's standard library only and listens on no TCP port. 
 
 ## Safety scope
 
-Screen tools run only when called. `check_screen_change` is an explicit two-sample comparison, not continuous monitoring. This project currently has no OCR or mouse/keyboard automation. `open_notepad` remains the only action tool and runs only after an explicit request.
+`capture_screen` and `check_screen_change` run on demand. `start_window_watch` presents a consent panel for the bounded Notepad trial. It stops on focus loss, the Stop button, two changes, or the time limit. `open_notepad` runs only after an explicit request.

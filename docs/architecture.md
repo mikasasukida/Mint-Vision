@@ -15,6 +15,7 @@ Dot / ChatGPT Desktop local thread
    ├─ list_monitors: Win32 EnumDisplayMonitors
    ├─ capture_screen: Win32 GDI → scaled in-memory PNG → MCP image
    ├─ check_screen_change: manual snapshots → small in-memory signature
+   ├─ start_window_watch / next_window_change / stop_window_watch: bounded Notepad observation
    └─ open_notepad: explicit request only
 ```
 
@@ -26,7 +27,7 @@ No HTTP port, tunnel, external API, OCR engine, recording daemon, or model is in
 - `list_monitors` returns one-based display indexes, physical bounds, device labels, and primary status. Index order is top-to-bottom, then left-to-right.
 - `capture_screen` takes exactly one screenshot when called. `target` selects `virtual_desktop`, `monitor`, or `active_window`; the returned PNG is scaled to the requested maximum dimension (default 1920; maximum 4096). The image exists only in process memory and the MCP result.
 - `check_screen_change` compares a manually requested capture with the previous call in the same server process. It captures at a maximum 512-pixel edge, samples 32×18 RGB points, returns a normalized mean difference and threshold result, and retains only that 1728-byte RGB signature per target in memory. A first call establishes a baseline and cannot tell whether the screen changed before that call. Restarting the MCP process clears all baselines.
-- Neither screenshot capture nor change comparison runs in the background. Change comparison is not a screen-change watcher and does not inject frames into an ongoing Dot voice session by itself.
+- `start_window_watch` presents a local Tkinter consent and stop panel. After Start, the user has five seconds to bring one test Notepad window to the foreground. The observer establishes its baseline, samples the window roughly twice per second, and uses the existing capture and PNG encoding functions to produce a larger screenshot after a detected change. It stops after two changes, 75 seconds, focus loss, or a stop request. `next_window_change` waits up to 15 seconds and carries one screenshot per call. The task must report each result to Dot before it waits for the next one.
 
 The GDI path scales directly into the output bitmap rather than retaining a second full-resolution bitmap. This reduces peak memory by design; actual capture latency and resource use still require measurement on the target displays. Protected video, secure desktops, elevated windows, and some GPU overlays may yield blank or partial captures.
 
@@ -36,7 +37,7 @@ The GDI path scales directly into the output bitmap rather than retaining a seco
 |---|---|
 | Ping code | Returned to the calling conversation and written to local JSONL for experiment correlation. |
 | Time/window/monitor result | Returned on demand; local log stores only metadata. Window title and monitor labels are not written to the log. |
-| Screenshot | Captured in process memory and returned as MCP image content. Not written to disk by this server. The host/model may process the returned image under the account's normal data handling. |
+| Screenshot | Captured in process memory and returned as MCP image content. The observation queues at most two PNGs for up to 20 seconds each. The server writes no screenshot file. The host/model may process the returned image under the account's normal data handling. |
 | Change signature | 32×18 sampled RGB bytes per target, retained only in MCP process memory to compare the next explicit call; cleared when that process exits. No full frame is retained. |
 | Call log | `logs/phase0-calls-YYYYMMDD.jsonl` next to the server file. Git ignores these logs. Contains tool name, local/UTC time, duration, outcome, request ID, ping code, target, dimensions, image byte count, and screen difference summary; no title, monitor label, OCR text, or pixels. |
 
@@ -53,9 +54,9 @@ OCR is not implemented yet. Microsoft's `Windows.Media.Ocr` API has an important
 
 ## Continuous input decision
 
-The local capture path is already present and the user reports testing `capture_screen` and `list_monitors`. The unresolved part is proactive delivery into the same live Dot voice conversation. The candidate path is a local screen-change watcher plus MCP Events, with the stdio server reached through OpenAI Secure MCP Tunnel. Events carry a frame ID, not image bytes; Dot then calls the existing MCP image tool. Official documentation promises asynchronous delivery to the subscribed chat, not that an event joins an active voice turn, so this link must be tested before building the watcher.
+The local task route returned one newly captured image to the original Dot conversation, and the user confirmed an accurate spoken response during the call. The observer tests whether the same running task can return the first update before it waits for a second one. Both changes must reach the original call without a new user request. A report that arrives only on task completion does not establish live delivery.
 
-The separate [MCP Event probe](event-probe.md) is implemented and passes local protocol, signing, callback-validation, and encrypted-store smoke checks. It is not yet connected to a Platform tunnel or tested in Dot. Next, connect it through Secure MCP Tunnel and deliver a fresh random code during a live Dot voice call. Record callback delivery, message destination, spoken response, latency, task/thread creation, and call continuity. If that reaches the active call, have the event trigger the existing `capture_screen` path. Only then add an explicitly started/stopped, change-driven capture loop with no disk storage and a short in-memory frame buffer. See [research.md](research.md#持续视觉输入与-dot-实时语音) for the route and acceptance evidence.
+The separate [MCP Events probe](event-probe.md) is a candidate transport when the account can connect a compatible plugin. It has not delivered a test event to the Dot call.
 
 ## Remaining Phase 1 work
 
@@ -63,5 +64,4 @@ The separate [MCP Event probe](event-probe.md) is implemented and passes local p
 - Measure capture and change-check duration and memory on actual display resolutions.
 - Compare OCR approaches (MSIX helper process, optional local OCR package, or Screenpipe) with supported Chinese/English text, process cost, and data-retention behavior.
 - Add OCR only after selecting and pinning an implementation; keep OCR results out of local logs.
-- Test whether one image tool result returns visibly and intelligibly during the existing Dot voice session. Local capture capability alone does not prove voice-session visual continuity.
-- User reports `capture_screen` and `list_monitors` were tested and confirms that on-demand capture is not continuous screen sharing. Results for `check_screen_change`, live Appshot, and Dot event delivery are not yet documented.
+- Verify two successive updates during one task and one Dot call, and measure the delay between each edit and spoken response. Record if either image only appears in the separate task or after it completes.

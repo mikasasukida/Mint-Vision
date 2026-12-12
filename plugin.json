@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mint-vision-phase0",
-  "version": "0.2.1",
-  "description": "On-demand local Windows visual context tools for Mint Vision.",
+  "version": "0.3.1",
+  "description": "Local Windows screenshots and a short opt-in window observation for Mint Vision.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Mint Vision",
-        "shortDescription": "On-demand local window and screen context.",
-        "longDescription": "On-demand local Windows tools for foreground windows, monitors, one-time screenshots, and manual screen-change checks. Screenshots are not stored; screen-change checks retain only a small in-memory pixel signature.",
+        "shortDescription": "Local window and screen context.",
+        "longDescription": "Take a Windows screenshot on request, or explicitly start a short observation of a foreground Notepad window. The local consent panel shows when observation is running and lets you stop it. No screenshot files are saved.",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
         "defaultPrompt": [

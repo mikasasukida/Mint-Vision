@@ -16,9 +16,11 @@ import time
 import uuid
 import zlib
 
+from mint_vision_watch import ARM_SECONDS, FRAME_LIMIT, WATCH_SECONDS, WindowWatch
+
 
 SERVER_NAME = "mint-vision-local"
-SERVER_VERSION = "0.2.1"
+SERVER_VERSION = "0.3.1"
 PROTOCOL_VERSION = "2025-03-26"
 MAX_SCREEN_DIMENSION = 4096
 DEFAULT_SCREEN_DIMENSION = 1920
@@ -26,6 +28,7 @@ CHANGE_SAMPLE_WIDTH = 32
 CHANGE_SAMPLE_HEIGHT = 18
 _last_ping_code: str | None = None
 _screen_baselines: dict[str, tuple[int, int, bytes]] = {}
+_window_watch: WindowWatch | None = None
 
 
 TOOLS = [
@@ -140,6 +143,24 @@ TOOLS = [
             "idempotentHint": False,
             "openWorldHint": False,
         },
+    },
+    {
+        "name": "start_window_watch",
+        "description": "Only after the user explicitly requests a short live visual observation, show a Windows consent and stop panel. The user must click Start and switch to Notepad. Observes only that window, for up to two changes or 75 seconds. If the voice interaction ends, stop the watcher.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+    },
+    {
+        "name": "next_window_change",
+        "description": "In the same authorized task that called start_window_watch, wait up to 15 seconds for the next changed Notepad screenshot. Returns at most one image and its change number. Report each change immediately. Wait again only while the current user-approved observation is still active. Stop on a terminal state or user request.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True, "idempotentHint": False, "openWorldHint": False},
+    },
+    {
+        "name": "stop_window_watch",
+        "description": "Stop this task's live visual observation and discard any pending screenshots. The user can also click Stop or close the Windows control panel.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },
     {
         "name": "open_notepad",
@@ -345,9 +366,7 @@ def _bgra_to_png(bgra: bytes, width: int, height: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", header) + _png_chunk(b"IDAT", zlib.compress(raw, 3)) + _png_chunk(b"IEND", b"")
 
 
-def _resolve_capture_region(target: str, monitor_index: int | None) -> tuple[int, int, int, int, str, str]:
-    if os.name != "nt":
-        raise MintVisionError("Screen capture is available only on Windows.")
+def _enable_capture_dpi_awareness() -> None:
     try:
         dpi_user32 = ctypes.WinDLL("user32", use_last_error=True)
         set_dpi = dpi_user32.SetProcessDpiAwarenessContext
@@ -356,6 +375,14 @@ def _resolve_capture_region(target: str, monitor_index: int | None) -> tuple[int
         set_dpi(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
     except (AttributeError, OSError):
         pass
+
+
+def _resolve_capture_region(
+    target: str, monitor_index: int | None, *, expected_window: int | None = None,
+) -> tuple[int, int, int, int, str, str]:
+    if os.name != "nt":
+        raise MintVisionError("Screen capture is available only on Windows.")
+    _enable_capture_dpi_awareness()
 
     if monitor_index is not None and target != "monitor":
         raise MintVisionError("monitor_index is valid only when target is monitor.")
@@ -395,6 +422,8 @@ def _resolve_capture_region(target: str, monitor_index: int | None) -> tuple[int
         hwnd = user32.GetForegroundWindow()
         if not hwnd:
             raise MintVisionError("Windows did not return a foreground window.")
+        if expected_window is not None and hwnd != expected_window:
+            raise MintVisionError("The watched window is no longer in the foreground.")
         if user32.IsIconic(hwnd):
             raise MintVisionError("The foreground window is minimized and cannot be captured.")
         rect = Rect()
@@ -547,9 +576,82 @@ def _tool_capture_screen(arguments: dict) -> tuple[dict, dict]:
     return {
         "content": [
             {"type": "text", "text": summary},
-            {"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"},
+            _png_content(png),
         ]
     }, {"target": target, "monitor_index": monitor_index, "source_width": source_width, "source_height": source_height, "width": width, "height": height, "image_bytes": len(png)}
+
+
+def _png_content(png: bytes) -> dict:
+    return {"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"}
+
+
+def _foreground_handle() -> int | None:
+    get_foreground = ctypes.WinDLL("user32", use_last_error=True).GetForegroundWindow
+    get_foreground.argtypes = []
+    get_foreground.restype = wintypes.HWND
+    return get_foreground()
+
+
+def _select_notepad() -> int | None:
+    hwnd = _foreground_handle()
+    if hwnd:
+        _pid, process = _get_process_name(hwnd)
+        if process and process.casefold() == "notepad.exe":
+            return hwnd
+    return None
+
+
+def _read_watched_pixels(hwnd: int, max_dimension: int) -> tuple[bytes, int, int]:
+    left, top, width, height, _label, _key = _resolve_capture_region(
+        "active_window", None, expected_window=hwnd,
+    )
+    pixels = _capture_bgra(max_dimension, left, top, width, height)
+    if _foreground_handle() != hwnd:
+        raise MintVisionError("The watched window lost focus during capture.")
+    return pixels
+
+
+def _sample_watched_window(hwnd: int) -> bytes:
+    bgra, _width, _height = _read_watched_pixels(hwnd, 640)
+    return bgra[0::4]
+
+
+def _capture_watched_window(hwnd: int) -> tuple[bytes, int, int]:
+    bgra, width, height = _read_watched_pixels(hwnd, DEFAULT_SCREEN_DIMENSION)
+    return _bgra_to_png(bgra, width, height), width, height
+
+
+def _tool_start_window_watch(_arguments: dict) -> tuple[dict, dict]:
+    global _window_watch
+    if _window_watch is not None and _window_watch.running():
+        raise MintVisionError("An observation is already open. Finish it or call stop_window_watch first.")
+    _enable_capture_dpi_awareness()
+    _window_watch = WindowWatch(_select_notepad, _sample_watched_window, _capture_watched_window)
+    _window_watch.start()
+    return _text_result(
+        f"The Mint Vision observation panel is opening. Ask the user to click Start watching and switch to "
+        f"a test Notepad window within {ARM_SECONDS} seconds. Observation ends on focus loss, Stop, "
+        f"{FRAME_LIMIT} changes, or {WATCH_SECONDS} seconds."
+    ), {"watch_state": "awaiting_consent"}
+
+
+def _tool_next_window_change(_arguments: dict) -> tuple[dict, dict]:
+    if _window_watch is None:
+        return _text_result("No observation in this tool session."), {"watch_state": "idle"}
+    state, frame = _window_watch.next_frame(15)
+    metadata = {"watch_state": state}
+    result = _text_result(f"Observation state: {state}.")
+    if frame is not None:
+        result["content"][0]["text"] += f" Notepad change {frame.number} of {FRAME_LIMIT}."
+        result["content"].append(_png_content(frame.png))
+        metadata.update(change_number=frame.number, width=frame.width, height=frame.height, image_bytes=len(frame.png))
+    return result, metadata
+
+
+def _tool_stop_window_watch(_arguments: dict) -> tuple[dict, dict]:
+    if _window_watch is not None:
+        _window_watch.stop()
+    return _text_result("Observation stopped. Pending screenshots cleared."), {"watch_state": "stopped"}
 
 
 def _sample_screen(bgra: bytes, width: int, height: int) -> bytes:
@@ -620,6 +722,9 @@ TOOL_HANDLERS = {
     "capture_screen": _tool_capture_screen,
     "list_monitors": _tool_list_monitors,
     "check_screen_change": _tool_check_screen_change,
+    "start_window_watch": _tool_start_window_watch,
+    "next_window_change": _tool_next_window_change,
+    "stop_window_watch": _tool_stop_window_watch,
     "open_notepad": _tool_open_notepad,
 }
 
@@ -683,6 +788,9 @@ def _dispatch(message: dict) -> dict | None:
                 "Use screen-reading tools only for explicit user requests. capture_screen returns one on-demand image; "
                 "check_screen_change compares a manually requested sample and must never be polled. It retains only a "
                 "small in-memory pixel signature, not a screenshot. Do not call open_notepad without an explicit request. "
+                "Only start_window_watch after an explicit live observation request. Its separate local control panel "
+                "requires user consent before sampling. Run next_window_change in the same task and stop when asked, "
+                "when the call ends, or on any terminal observation state. "
                 "The local log records tool metadata but excludes screen contents, window titles, monitor labels, and OCR text."
             ),
         }
