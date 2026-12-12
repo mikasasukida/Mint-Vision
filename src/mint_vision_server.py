@@ -20,7 +20,7 @@ from mint_vision_watch import ARM_SECONDS, FRAME_LIMIT, WATCH_SECONDS, WindowWat
 
 
 SERVER_NAME = "mint-vision-local"
-SERVER_VERSION = "0.3.1"
+SERVER_VERSION = "0.3.2"
 PROTOCOL_VERSION = "2025-03-26"
 MAX_SCREEN_DIMENSION = 4096
 DEFAULT_SCREEN_DIMENSION = 1920
@@ -146,13 +146,13 @@ TOOLS = [
     },
     {
         "name": "start_window_watch",
-        "description": "Only after the user explicitly requests a short live visual observation, show a Windows consent and stop panel. The user must click Start and switch to Notepad. Observes only that window, for up to two changes or 75 seconds. If the voice interaction ends, stop the watcher.",
+        "description": "Only after the user explicitly requests a short live visual observation in the current local Dot conversation, show a Windows consent and stop panel. The user must click Start and switch to Notepad. Observes only that window, for up to two changes or 75 seconds. If the voice interaction ends, stop the watcher.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
     },
     {
         "name": "next_window_change",
-        "description": "In the same authorized task that called start_window_watch, wait up to 15 seconds for the next changed Notepad screenshot. Returns at most one image and its change number. Report each change immediately. Wait again only while the current user-approved observation is still active. Stop on a terminal state or user request.",
+        "description": "In the same local Dot conversation that called start_window_watch, wait up to 15 seconds for the next changed Notepad screenshot. Returns at most one image and its change number. Read and describe each image to the user immediately in this conversation. Call again only while the user-approved observation is active. Stop on a terminal state or user request.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {"readOnlyHint": True, "idempotentHint": False, "openWorldHint": False},
     },
@@ -789,7 +789,7 @@ def _dispatch(message: dict) -> dict | None:
                 "check_screen_change compares a manually requested sample and must never be polled. It retains only a "
                 "small in-memory pixel signature, not a screenshot. Do not call open_notepad without an explicit request. "
                 "Only start_window_watch after an explicit live observation request. Its separate local control panel "
-                "requires user consent before sampling. Run next_window_change in the same task and stop when asked, "
+                "requires user consent before sampling. Run next_window_change in the same local conversation and stop when asked, "
                 "when the call ends, or on any terminal observation state. "
                 "The local log records tool metadata but excludes screen contents, window titles, monitor labels, and OCR text."
             ),
