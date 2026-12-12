@@ -117,6 +117,8 @@
 
 - The user saved the direct STDIO entry in ChatGPT Desktop. The current Codex desktop session discovered `event_probe_status` and received `{"event":"test.event","active_subscriptions":0}`. This confirms the local tool responds through that entry without using the Tunnel for the tool call.
 - The official [MCP Events guide](https://developers.openai.com/plugins/build/mcp-events) lists HTTP transports for event subscriptions. Dot event discovery, a real subscription, and delivery into the active call still require separate evidence.
+- During the Dot voice trial, the user reported that Mint could not subscribe to `test.event`. A subsequent status call still returned `active_subscriptions: 0`; the local probe has no request trace that establishes whether `events/subscribe` was attempted. No event was emitted in this trial, so voice delivery remains untested.
+- The Tunnel still showed `not_observed` for MCP discovery. It had not been connected from the ChatGPT side in this trial. The [ChatGPT connection guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) documents the web custom MCP setup for eligible Business and Enterprise/Edu workspaces. Check eligibility before proceeding with that route.
 
 ### Appshot 失败记录（2026-12-12）
 
